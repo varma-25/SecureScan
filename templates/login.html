@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureScan Login</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <main class="page-shell">
+        <section class="card auth-card">
+            <p class="eyebrow">Authentication</p>
+            <h1>Login</h1>
+            <p class="subtitle">Sign in to run scans, save reports, and view your analytics dashboard.</p>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                <p class="message {{ 'success-message' if category == 'success' else 'error-message' }}">{{ message }}</p>
+                {% endfor %}
+            {% endif %}
+            {% endwith %}
+
+            <form method="POST" action="/login" class="scan-form">
+                {% if request.args.get('next') %}
+                <input type="hidden" name="next" value="{{ request.args.get('next') }}">
+                {% endif %}
+
+                <label for="username" class="field-label">Username or Email</label>
+                <input
+                    type="text"
+                    id="username"
+                    name="username"
+                    placeholder="yourname or you@example.com"
+                    required
+                >
+
+                <label for="password" class="field-label">Password</label>
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    placeholder="Enter your password"
+                    required
+                >
+
+                <button type="submit">
+                    Login
+                </button>
+            </form>
+
+            <div class="action-row">
+                <a href="{{ url_for('register') }}" class="back-link secondary-link">Create Account</a>
+                <a href="{{ url_for('index') }}" class="back-link secondary-link">Back Home</a>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

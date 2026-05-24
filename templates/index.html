@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureScan</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+    <main class="page-shell">
+        <section class="card hero-card">
+            <p class="eyebrow">URL Security Check</p>
+            <h1>SecureScan</h1>
+            <p class="subtitle">Submit a website URL and send it to the Flask backend for scanning, reporting, and analytics.</p>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                <p class="message {{ 'success-message' if category == 'success' else 'error-message' }}">{{ message }}</p>
+                {% endfor %}
+            {% endif %}
+            {% endwith %}
+
+            {% if error %}
+            <p class="message error-message">{{ error }}</p>
+            {% endif %}
+
+            {% if current_user.is_authenticated %}
+            <p class="welcome-copy">Signed in as <strong>{{ current_user.username }}</strong>.</p>
+            <form action="/scan" method="POST" class="scan-form" data-scan-form>
+                <label for="url" class="field-label">Enter URL</label>
+                <div class="input-row">
+                    <input
+                        type="url"
+                        id="url"
+                        name="url"
+                        placeholder="https://example.com"
+                        required
+                    >
+                    <button type="submit">Scan</button>
+                </div>
+            </form>
+            {% else %}
+            <div class="auth-prompt">
+                <p class="empty-state">Create an account or log in to run scans, save reports, and view your personal analytics.</p>
+            </div>
+            {% endif %}
+
+            <div class="action-row">
+                {% if current_user.is_authenticated %}
+                <a href="{{ url_for('history') }}" class="back-link secondary-link">View Scan History</a>
+                <a href="{{ url_for('analytics') }}" class="back-link secondary-link">Analytics</a>
+                <a href="{{ url_for('logout') }}" class="back-link secondary-link">Logout</a>
+                {% else %}
+                <a href="{{ url_for('login') }}" class="back-link">Login</a>
+                <a href="{{ url_for('register') }}" class="back-link secondary-link">Register</a>
+                {% endif %}
+            </div>
+        </section>
+    </main>
+
+    <div class="loading-overlay" id="loadingOverlay" data-loading-overlay aria-hidden="true">
+        <div class="loading-card">
+            <div class="loading-spinner" aria-hidden="true"></div>
+            <p class="loading-title">Scanning target</p>
+            <p class="loading-copy">SecureScan is analyzing headers, ports, vulnerabilities, and score data.</p>
+        </div>
+    </div>
+</body>
+</html>

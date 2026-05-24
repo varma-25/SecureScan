@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureScan Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <main class="page-shell">
+        <section class="card dashboard-card">
+            <p class="eyebrow">Dashboard</p>
+            <h1>Scan Result</h1>
+            <p class="subtitle">Security, network, and OWASP-style vulnerability analysis for the submitted URL.</p>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                <p class="message {{ 'success-message' if category == 'success' else 'error-message' }}">{{ message }}</p>
+                {% endfor %}
+            {% endif %}
+            {% endwith %}
+
+            <div class="overview-card">
+                <h2 class="section-title">Security Overview</h2>
+
+                {% if security_score is not none %}
+                <div class="overview-grid">
+                    <div class="overview-metric">
+                        <span class="result-label">Security Score</span>
+                        <p class="metric-value">{{ security_score }}/100</p>
+                    </div>
+                    <div class="overview-metric">
+                        <span class="result-label">Severity</span>
+                        <p class="metric-value">
+                            <span class="risk-pill risk-{{ security_severity_class }}">
+                                {{ security_severity }}
+                            </span>
+                        </p>
+                    </div>
+                    <div class="overview-metric">
+                        <span class="result-label">Findings Count</span>
+                        <p class="metric-value">{{ findings_count }}</p>
+                    </div>
+                </div>
+
+                {% if assessment_note %}
+                <p class="overview-note">{{ assessment_note }}</p>
+                {% endif %}
+                {% elif assessment_note %}
+                <p class="empty-state">{{ assessment_note }}</p>
+                {% else %}
+                <p class="empty-state">Submit a URL from the homepage to calculate the security score.</p>
+                {% endif %}
+            </div>
+
+            <div class="stats-grid dashboard-stats">
+                <div class="stats-card">
+                    <span class="result-label">Total Scans</span>
+                    <p class="metric-value">{{ total_scans }}</p>
+                </div>
+                <div class="stats-card">
+                    <span class="result-label">Average Score</span>
+                    <p class="metric-value">
+                        {% if total_scans %}
+                        {{ average_security_score }}/100
+                        {% else %}
+                        N/A
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="stats-card">
+                    <span class="result-label">High Risk Findings</span>
+                    <p class="metric-value">{{ high_risk_findings }}</p>
+                </div>
+                <div class="stats-card">
+                    <span class="result-label">Latest Scan Date</span>
+                    <p class="metric-value metric-small">
+                        {% if latest_scan_date %}
+                        {{ latest_scan_date.strftime("%Y-%m-%d") }}
+                        {% else %}
+                        N/A
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+
+            {% if scan_error %}
+            <p class="message error-message">{{ scan_error }}</p>
+            {% endif %}
+
+            <div class="result-panel">
+                <div class="meta-row">
+                    <span class="result-label">Submitted URL</span>
+                    <p class="result-url">{{ submitted_url or "No URL submitted yet." }}</p>
+                </div>
+
+                {% if scanned_url %}
+                <div class="meta-row">
+                    <span class="result-label">Scanned URL</span>
+                    <p class="result-url">{{ scanned_url }}</p>
+                </div>
+                {% endif %}
+
+                {% if final_url %}
+                <div class="meta-row">
+                    <span class="result-label">Final URL</span>
+                    <p class="result-url">{{ final_url }}</p>
+                </div>
+                {% endif %}
+
+                {% if status_code %}
+                <div class="meta-row">
+                    <span class="result-label">HTTP Status</span>
+                    <p class="result-url">{{ status_code }}</p>
+                </div>
+                {% endif %}
+
+                {% if scan_domain %}
+                <div class="meta-row">
+                    <span class="result-label">Domain</span>
+                    <p class="result-url">{{ scan_domain }}</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <h2 class="section-title">Security Header Analysis</h2>
+            {% if header_results %}
+            <div class="table-wrap">
+                <table class="results-table">
+                    <thead>
+                        <tr>
+                            <th>Header Name</th>
+                            <th>Found/Missing</th>
+                            <th>Risk Level</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for result in header_results %}
+                        <tr>
+                            <td>{{ result.header }}</td>
+                            <td>
+                                <span class="status-pill status-{{ result.status|lower }}">
+                                    {{ result.status }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="risk-pill risk-{{ result.risk_level|lower }}">
+                                    {{ result.risk_level }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% elif scan_error %}
+            <p class="empty-state">Header analysis could not be completed for this target.</p>
+            {% else %}
+            <p class="empty-state">Submit a URL from the homepage to view the security header analysis here.</p>
+            {% endif %}
+
+            <h2 class="section-title">Network Scan Results</h2>
+            {% if port_scan_error %}
+            <p class="message error-message">{{ port_scan_error }}</p>
+            {% endif %}
+
+            {% if port_results %}
+            <div class="table-wrap">
+                <table class="results-table">
+                    <thead>
+                        <tr>
+                            <th>Port</th>
+                            <th>Service</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for result in port_results %}
+                        <tr>
+                            <td>{{ result.port }}</td>
+                            <td>{{ result.service }}</td>
+                            <td>
+                                <span class="status-pill status-{{ result.status|lower }}">
+                                    {{ result.status }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% elif port_scan_error %}
+            <p class="empty-state">Network scan could not be completed for this target.</p>
+            {% else %}
+            <p class="empty-state">Submit a URL from the homepage to view the port scan results here.</p>
+            {% endif %}
+
+            <h2 class="section-title">Vulnerability Analysis</h2>
+            {% if vulnerability_scan_error %}
+            <p class="message error-message">{{ vulnerability_scan_error }}</p>
+            {% endif %}
+
+            {% if vulnerability_results %}
+            <div class="table-wrap">
+                <table class="results-table">
+                    <thead>
+                        <tr>
+                            <th>Vulnerability</th>
+                            <th>Severity</th>
+                            <th>Recommendation</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for result in vulnerability_results %}
+                        <tr>
+                            <td>
+                                <strong class="vulnerability-name">{{ result.name }}</strong>
+                                <p class="cell-note">{{ result.description }}</p>
+                            </td>
+                            <td>
+                                <span class="risk-pill risk-{{ result.severity|lower }}">
+                                    {{ result.severity }}
+                                </span>
+                            </td>
+                            <td class="recommendation-text">{{ result.recommendation }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% elif vulnerability_scan_error %}
+            <p class="empty-state">Vulnerability analysis could not be completed for this target.</p>
+            {% else %}
+            <p class="empty-state">Submit a URL from the homepage to view the vulnerability analysis here.</p>
+            {% endif %}
+
+            <div class="action-row">
+                {% if security_score is not none %}
+                <a href="{{ url_for('download_report') }}" class="back-link">Download PDF Report</a>
+                {% endif %}
+                <a href="{{ url_for('analytics') }}" class="back-link secondary-link">Analytics</a>
+                <a href="{{ url_for('history') }}" class="back-link secondary-link">View Scan History</a>
+                <a href="{{ url_for('index') }}" class="back-link secondary-link">Scan another URL</a>
+                <a href="{{ url_for('logout') }}" class="back-link secondary-link">Logout</a>
+            </div>
+        </section>
+    </main>
+</body>
+</html>
