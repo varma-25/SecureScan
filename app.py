@@ -82,7 +82,11 @@ def _configure_logging(flask_app):
 
 
 _load_env_file()
-app = Flask(__name__)
+app = Flask(
+    __name__,
+    static_folder="static",
+    template_folder="templates",
+)
 app.config["SECRET_KEY"] = os.getenv(
     "SECRET_KEY",
     "securescan-local-fallback-key",
