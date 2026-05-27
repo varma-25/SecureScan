@@ -203,20 +203,19 @@ def _extract_domain_from_context(context):
     return ""
 
 
-def _save_scan_history(context, user):
+def _save_scan_history(context, user=None):
     history_entry = ScanHistory(
         target_url=context["submitted_url"],
         domain=_extract_domain_from_context(context),
         security_score=context["security_score"],
         severity=context["security_severity"],
         findings_count=context["findings_count"],
-        user_id=user.id,
+        user_id=user.id if user and getattr(user, "is_authenticated", False) else None,
     )
     db.session.add(history_entry)
     db.session.commit()
     app.logger.info(
-        "Saved scan history for user=%s target=%s score=%s severity=%s",
-        user.username,
+        "Saved scan history target=%s score=%s severity=%s",
         context["submitted_url"],
         context["security_score"],
         context["security_severity"],
@@ -244,8 +243,8 @@ def _next_page_or_default(default_endpoint):
     return url_for(default_endpoint)
 
 
-def _build_user_analytics(user):
-    history_entries = ScanHistory.query.filter_by(user_id=user.id).order_by(ScanHistory.scan_date.asc()).all()
+def _build_analytics():
+    history_entries = ScanHistory.query.order_by(ScanHistory.scan_date.asc()).all()
 
     total_scans = len(history_entries)
     total_score = sum(entry.security_score for entry in history_entries)
@@ -284,8 +283,8 @@ def _build_user_analytics(user):
     }
 
 
-def _merge_user_dashboard_metrics(context, user):
-    analytics = _build_user_analytics(user)
+def _merge_dashboard_metrics(context):
+    analytics = _build_analytics()
     context.update(
         {
             "total_scans": analytics["total_scans"],
@@ -304,96 +303,33 @@ def index():
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
-    if current_user.is_authenticated:
-        return redirect(url_for("index"))
-
-    if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        email = request.form.get("email", "").strip().lower()
-        password = request.form.get("password", "")
-        confirm_password = request.form.get("confirm_password", "")
-
-        if not username or not email or not password or not confirm_password:
-            app.logger.warning("Registration failed due to missing fields.")
-            flash("Please fill in all registration fields.", "error")
-        elif password != confirm_password:
-            app.logger.warning("Registration failed due to password mismatch for username=%s", username)
-            flash("Passwords do not match.", "error")
-        elif User.query.filter(or_(User.username == username, User.email == email)).first():
-            app.logger.warning(
-                "Registration blocked for duplicate credentials username=%s email=%s",
-                username,
-                email,
-            )
-            flash("That username or email is already registered.", "error")
-        else:
-            user = User(username=username, email=email)
-            user.set_password(password)
-            db.session.add(user)
-            db.session.commit()
-            login_user(user)
-            app.logger.info("Registered new user username=%s email=%s", username, email)
-            flash("Your account has been created and you are now logged in.", "success")
-            return redirect(url_for("index"))
-
-    return render_template("register.html")
+    app.logger.info("Register route requested after authentication removal.")
+    flash("SecureScan no longer requires registration. You can start scanning right away.", "success")
+    return redirect(url_for("index"))
 
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    if current_user.is_authenticated:
-        return redirect(url_for("index"))
-
-    if request.method == "POST":
-        username = request.form.get("username")
-        password = request.form.get("password")
-
-        if not username or not password:
-            app.logger.warning("Login failed due to missing required fields.")
-            flash("Please fill in all required fields.", "error")
-            return redirect(url_for("login"))
-
-        username = username.strip()
-
-        if not username:
-            app.logger.warning("Login failed due to blank required fields.")
-            flash("Please fill in all required fields.", "error")
-            return redirect(url_for("login"))
-
-        user = User.query.filter(
-            (User.username == username) | (User.email == username)
-        ).first()
-
-        if user and check_password_hash(user.password_hash, password):
-            login_user(user)
-            app.logger.info("Login successful for user=%s", user.username)
-            flash("Logged in successfully.", "success")
-            return redirect(_next_page_or_default("index"))
-
-        app.logger.warning("Login failed for username_or_email=%s", username)
-        flash("Invalid username/email or password.", "error")
-
-    return render_template("login.html")
+    app.logger.info("Login route requested after authentication removal.")
+    flash("SecureScan no longer requires login. You can start scanning immediately.", "success")
+    return redirect(url_for("index"))
 
 
 @app.route("/logout", methods=["GET"])
-@login_required
 def logout():
-    app.logger.info("Logout for user=%s", current_user.username)
-    logout_user()
+    app.logger.info("Logout route requested after authentication removal.")
     session.pop("latest_scan_report", None)
-    flash("You have been logged out.", "success")
+    flash("Your current scan session has been cleared.", "success")
     return redirect(url_for("index"))
 
 
 @app.route("/scan", methods=["POST"])
-@login_required
 def scan_url():
     url = request.form.get("url")
     submitted_url = url.strip() if url else ""
 
     if not submitted_url:
-        app.logger.warning("Empty scan request received for user=%s", current_user.username)
+        app.logger.warning("Empty scan request received.")
         flash("Please enter a URL before scanning.", "error")
         return redirect(url_for("index"))
 
@@ -404,8 +340,7 @@ def scan_url():
         header_scan_result = scan_security_headers(submitted_url)
     except HeaderScanError as error:
         app.logger.warning(
-            "Header scan issue for user=%s target=%s: %s",
-            current_user.username,
+            "Header scan issue for target=%s: %s",
             submitted_url,
             error,
         )
@@ -425,8 +360,7 @@ def scan_url():
         port_scan_result = scan_common_ports(submitted_url)
     except PortScanError as error:
         app.logger.warning(
-            "Port scan issue for user=%s target=%s: %s",
-            current_user.username,
+            "Port scan issue for target=%s: %s",
             submitted_url,
             error,
         )
@@ -443,8 +377,7 @@ def scan_url():
         vulnerability_scan_result = scan_owasp_vulnerabilities(submitted_url)
     except VulnerabilityScanError as error:
         app.logger.warning(
-            "Vulnerability scan issue for user=%s target=%s: %s",
-            current_user.username,
+            "Vulnerability scan issue for target=%s: %s",
             submitted_url,
             error,
         )
@@ -480,57 +413,51 @@ def scan_url():
         context["assessment_note"] = "Security score could not be calculated because no scan results were available."
 
     if context["security_score"] is not None:
-        _save_scan_history(context, current_user)
+        _save_scan_history(context)
         _store_report_data(context)
         app.logger.info(
-            "Completed scan for user=%s target=%s score=%s findings=%s",
-            current_user.username,
+            "Completed scan for target=%s score=%s findings=%s",
             context["submitted_url"],
             context["security_score"],
             context["findings_count"],
         )
     else:
         app.logger.warning(
-            "No complete scan results available for user=%s target=%s",
-            current_user.username,
+            "No complete scan results available for target=%s",
             submitted_url,
         )
         session.pop("latest_scan_report", None)
 
-    _merge_user_dashboard_metrics(context, current_user)
+    _merge_dashboard_metrics(context)
 
     return render_template("dashboard.html", **context)
 
 
 @app.route("/dashboard", methods=["GET"])
-@login_required
 def dashboard():
     context = _dashboard_context()
-    _merge_user_dashboard_metrics(context, current_user)
+    _merge_dashboard_metrics(context)
     return render_template("dashboard.html", **context)
 
 
 @app.route("/history", methods=["GET"])
-@login_required
 def history():
-    history_entries = ScanHistory.query.filter_by(user_id=current_user.id).order_by(ScanHistory.scan_date.desc()).all()
+    history_entries = ScanHistory.query.order_by(ScanHistory.scan_date.desc()).all()
     return render_template("history.html", history_entries=history_entries)
 
 
 @app.route("/download-report", methods=["GET"])
-@login_required
 def download_report():
     report_data = session.get("latest_scan_report")
     if not report_data:
-        app.logger.warning("Report download requested without prior scan by user=%s", current_user.username)
+        app.logger.warning("Report download requested without a prior scan in session.")
         return redirect(url_for("index", error="Run a scan before downloading a PDF report."))
 
     pdf_bytes = generate_pdf_report(report_data)
     parsed = urlparse(report_data["submitted_url"] if "://" in report_data["submitted_url"] else f"https://{report_data['submitted_url']}")
     safe_name = (parsed.hostname or "scan-report").replace(".", "-")
     app.logger.info(
-        "PDF report downloaded by user=%s target=%s",
-        current_user.username,
+        "PDF report downloaded for target=%s",
         report_data["submitted_url"],
     )
 
@@ -543,9 +470,8 @@ def download_report():
 
 
 @app.route("/analytics", methods=["GET"])
-@login_required
 def analytics():
-    analytics_data = _build_user_analytics(current_user)
+    analytics_data = _build_analytics()
     return render_template("analytics.html", **analytics_data)
 
 

@@ -2,6 +2,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const scanForm = document.querySelector("[data-scan-form]");
     const overlay = document.getElementById("loadingOverlay");
     const submitButton = scanForm?.querySelector("button[type='submit']");
+    const defaultButtonText = submitButton?.textContent?.trim() || "Scan";
 
     if (!scanForm || !overlay || !submitButton) {
         return;
@@ -11,7 +12,7 @@ document.addEventListener("DOMContentLoaded", () => {
         overlay.classList.remove("is-visible");
         overlay.setAttribute("aria-hidden", "true");
         submitButton.disabled = false;
-        submitButton.textContent = "Scan";
+        submitButton.textContent = defaultButtonText;
     };
 
     scanForm.addEventListener("submit", () => {

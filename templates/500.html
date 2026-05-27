@@ -8,19 +8,15 @@
 </head>
 <body>
     <main class="page-shell">
-        <section class="card auth-card">
+        <section class="card auth-card error-card">
             <p class="eyebrow">Error 500</p>
             <h1>Server Error</h1>
-            <p class="subtitle">SecureScan hit an unexpected problem while processing your request. The error has been logged for review.</p>
+            <p class="subtitle">SecureScan hit an unexpected problem while processing your request. The issue has been logged, and you can return to the scanner or inspect recent scan activity.</p>
 
             <div class="action-row">
                 <a href="{{ url_for('index') }}" class="back-link">Back Home</a>
-                {% if current_user.is_authenticated %}
                 <a href="{{ url_for('dashboard') }}" class="back-link secondary-link">Dashboard</a>
                 <a href="{{ url_for('history') }}" class="back-link secondary-link">History</a>
-                {% else %}
-                <a href="{{ url_for('login') }}" class="back-link secondary-link">Login</a>
-                {% endif %}
             </div>
         </section>
     </main>

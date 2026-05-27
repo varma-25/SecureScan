@@ -9,9 +9,19 @@
 <body>
     <main class="page-shell">
         <section class="card dashboard-card">
-            <p class="eyebrow">Dashboard</p>
-            <h1>Scan Result</h1>
-            <p class="subtitle">Security, network, and OWASP-style vulnerability analysis for the submitted URL.</p>
+            <div class="shell-top">
+                <div class="brand-lockup">
+                    <p class="eyebrow">Security Dashboard</p>
+                    <h1>{{ scan_domain or "Latest Scan Results" }}</h1>
+                    <p class="subtitle">Review the submitted target across security posture, exposed services, and vulnerability guidance in one clean report view.</p>
+                </div>
+
+                <nav class="nav-pills" aria-label="Primary">
+                    <a href="{{ url_for('index') }}" class="nav-pill">New Scan</a>
+                    <a href="{{ url_for('history') }}" class="nav-pill">History</a>
+                    <a href="{{ url_for('analytics') }}" class="nav-pill nav-pill-accent">Analytics</a>
+                </nav>
+            </div>
 
             {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
@@ -21,7 +31,7 @@
             {% endif %}
             {% endwith %}
 
-            <div class="overview-card">
+            <section class="overview-card">
                 <h2 class="section-title">Security Overview</h2>
 
                 {% if security_score is not none %}
@@ -52,7 +62,7 @@
                 {% else %}
                 <p class="empty-state">Submit a URL from the homepage to calculate the security score.</p>
                 {% endif %}
-            </div>
+            </section>
 
             <div class="stats-grid dashboard-stats">
                 <div class="stats-card">
@@ -89,7 +99,12 @@
             <p class="message error-message">{{ scan_error }}</p>
             {% endif %}
 
-            <div class="result-panel">
+            <section class="result-panel">
+                <div class="section-header">
+                    <h2 class="section-title">Scan Metadata</h2>
+                    <p class="section-copy">Submission, redirect destination, response status, and detected domain for the active scan.</p>
+                </div>
+
                 <div class="meta-row">
                     <span class="result-label">Submitted URL</span>
                     <p class="result-url">{{ submitted_url or "No URL submitted yet." }}</p>
@@ -122,118 +137,136 @@
                     <p class="result-url">{{ scan_domain }}</p>
                 </div>
                 {% endif %}
-            </div>
+            </section>
 
-            <h2 class="section-title">Security Header Analysis</h2>
-            {% if header_results %}
-            <div class="table-wrap">
-                <table class="results-table">
-                    <thead>
-                        <tr>
-                            <th>Header Name</th>
-                            <th>Found/Missing</th>
-                            <th>Risk Level</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for result in header_results %}
-                        <tr>
-                            <td>{{ result.header }}</td>
-                            <td>
-                                <span class="status-pill status-{{ result.status|lower }}">
-                                    {{ result.status }}
-                                </span>
-                            </td>
-                            <td>
-                                <span class="risk-pill risk-{{ result.risk_level|lower }}">
-                                    {{ result.risk_level }}
-                                </span>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% elif scan_error %}
-            <p class="empty-state">Header analysis could not be completed for this target.</p>
-            {% else %}
-            <p class="empty-state">Submit a URL from the homepage to view the security header analysis here.</p>
-            {% endif %}
+            <section class="section-block">
+                <div class="section-header">
+                    <h2 class="section-title">Security Header Analysis</h2>
+                    <p class="section-copy">Checks for CSP, X-Frame-Options, HSTS, and X-XSS-Protection coverage.</p>
+                </div>
 
-            <h2 class="section-title">Network Scan Results</h2>
-            {% if port_scan_error %}
-            <p class="message error-message">{{ port_scan_error }}</p>
-            {% endif %}
+                {% if header_results %}
+                <div class="table-wrap">
+                    <table class="results-table">
+                        <thead>
+                            <tr>
+                                <th>Header Name</th>
+                                <th>Found/Missing</th>
+                                <th>Risk Level</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for result in header_results %}
+                            <tr>
+                                <td>{{ result.header }}</td>
+                                <td>
+                                    <span class="status-pill status-{{ result.status|lower }}">
+                                        {{ result.status }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="risk-pill risk-{{ result.risk_level|lower }}">
+                                        {{ result.risk_level }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% elif scan_error %}
+                <p class="empty-state">Header analysis could not be completed for this target.</p>
+                {% else %}
+                <p class="empty-state">Submit a URL from the homepage to view the security header analysis here.</p>
+                {% endif %}
+            </section>
 
-            {% if port_results %}
-            <div class="table-wrap">
-                <table class="results-table">
-                    <thead>
-                        <tr>
-                            <th>Port</th>
-                            <th>Service</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for result in port_results %}
-                        <tr>
-                            <td>{{ result.port }}</td>
-                            <td>{{ result.service }}</td>
-                            <td>
-                                <span class="status-pill status-{{ result.status|lower }}">
-                                    {{ result.status }}
-                                </span>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% elif port_scan_error %}
-            <p class="empty-state">Network scan could not be completed for this target.</p>
-            {% else %}
-            <p class="empty-state">Submit a URL from the homepage to view the port scan results here.</p>
-            {% endif %}
+            <section class="section-block">
+                <div class="section-header">
+                    <h2 class="section-title">Network Scan Results</h2>
+                    <p class="section-copy">A quick look at common internet-facing services and whether they responded during the scan.</p>
+                </div>
 
-            <h2 class="section-title">Vulnerability Analysis</h2>
-            {% if vulnerability_scan_error %}
-            <p class="message error-message">{{ vulnerability_scan_error }}</p>
-            {% endif %}
+                {% if port_scan_error %}
+                <p class="message error-message">{{ port_scan_error }}</p>
+                {% endif %}
 
-            {% if vulnerability_results %}
-            <div class="table-wrap">
-                <table class="results-table">
-                    <thead>
-                        <tr>
-                            <th>Vulnerability</th>
-                            <th>Severity</th>
-                            <th>Recommendation</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for result in vulnerability_results %}
-                        <tr>
-                            <td>
-                                <strong class="vulnerability-name">{{ result.name }}</strong>
-                                <p class="cell-note">{{ result.description }}</p>
-                            </td>
-                            <td>
-                                <span class="risk-pill risk-{{ result.severity|lower }}">
-                                    {{ result.severity }}
-                                </span>
-                            </td>
-                            <td class="recommendation-text">{{ result.recommendation }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% elif vulnerability_scan_error %}
-            <p class="empty-state">Vulnerability analysis could not be completed for this target.</p>
-            {% else %}
-            <p class="empty-state">Submit a URL from the homepage to view the vulnerability analysis here.</p>
-            {% endif %}
+                {% if port_results %}
+                <div class="table-wrap">
+                    <table class="results-table">
+                        <thead>
+                            <tr>
+                                <th>Port</th>
+                                <th>Service</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for result in port_results %}
+                            <tr>
+                                <td>{{ result.port }}</td>
+                                <td>{{ result.service }}</td>
+                                <td>
+                                    <span class="status-pill status-{{ result.status|lower }}">
+                                        {{ result.status }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% elif port_scan_error %}
+                <p class="empty-state">Network scan could not be completed for this target.</p>
+                {% else %}
+                <p class="empty-state">Submit a URL from the homepage to view the port scan results here.</p>
+                {% endif %}
+            </section>
+
+            <section class="section-block">
+                <div class="section-header">
+                    <h2 class="section-title">Vulnerability Analysis</h2>
+                    <p class="section-copy">Actionable findings for HTTPS posture, exposed server details, weak cookies, and common path exposure.</p>
+                </div>
+
+                {% if vulnerability_scan_error %}
+                <p class="message error-message">{{ vulnerability_scan_error }}</p>
+                {% endif %}
+
+                {% if vulnerability_results %}
+                <div class="table-wrap">
+                    <table class="results-table">
+                        <thead>
+                            <tr>
+                                <th>Vulnerability</th>
+                                <th>Severity</th>
+                                <th>Recommendation</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for result in vulnerability_results %}
+                            <tr>
+                                <td>
+                                    <strong class="vulnerability-name">{{ result.name }}</strong>
+                                    <p class="cell-note">{{ result.description }}</p>
+                                </td>
+                                <td>
+                                    <span class="risk-pill risk-{{ result.severity|lower }}">
+                                        {{ result.severity }}
+                                    </span>
+                                </td>
+                                <td class="recommendation-text">{{ result.recommendation }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% elif vulnerability_scan_error %}
+                <p class="empty-state">Vulnerability analysis could not be completed for this target.</p>
+                {% else %}
+                <p class="empty-state">Submit a URL from the homepage to view the vulnerability analysis here.</p>
+                {% endif %}
+            </section>
 
             <div class="action-row">
                 {% if security_score is not none %}
@@ -242,7 +275,6 @@
                 <a href="{{ url_for('analytics') }}" class="back-link secondary-link">Analytics</a>
                 <a href="{{ url_for('history') }}" class="back-link secondary-link">View Scan History</a>
                 <a href="{{ url_for('index') }}" class="back-link secondary-link">Scan another URL</a>
-                <a href="{{ url_for('logout') }}" class="back-link secondary-link">Logout</a>
             </div>
         </section>
     </main>
